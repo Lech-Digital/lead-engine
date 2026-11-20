@@ -134,4 +134,5 @@ quality by hand, warming a sending domain, and selling. 1–2 clients in month o
 
 ## Housekeeping
 - Groq key lives in `.env` (gitignored). It was pasted in chat in plaintext — rotate if concerned.
+  On the Linux dev box `.env` is a symlink to `~/dev/secrets/env/lead-engine.env` (Groq key, Gmail app password).
 - Not a git repo yet. Consider `git init` before committing anything.
