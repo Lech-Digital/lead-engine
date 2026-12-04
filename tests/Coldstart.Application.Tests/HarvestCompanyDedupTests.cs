@@ -99,10 +99,10 @@ public class HarvestCompanyDedupTests
         await leads.Received(1).AddAsync(Arg.Is<Lead>(l => l.Company == "Valiant Roofing"), Arg.Any<CancellationToken>());
     }
 
-    private sealed class CapturingSource : ILeadSource
+    private sealed class CapturingSource(string name = "fake") : ILeadSource
     {
         public NicheOptions? Seen { get; private set; }
-        public string Name => "fake";
+        public string Name => name;
         public double BaseScore => 0;
         public double ScoreWeight => 1;
         public bool Enabled => true;
@@ -146,5 +146,42 @@ public class HarvestCompanyDedupTests
         await sut.RunForCustomerAsync(cid, Targeting, CancellationToken.None);
 
         source.Seen!.Adzuna.Country.Should().Be("nl");
+    }
+
+    [Theory]
+    [InlineData("United States", false)]
+    [InlineData("Netherlands", true)]
+    public async Task RunForCustomerAsync_DutchFeed_RunsOnlyForDutchOrUnsetGeography(string geography, bool expectedToRun)
+    {
+        var cid = Guid.NewGuid();
+        var customer = Customer.Create("Agency");
+        customer.UpdateTargeting(Coldstart.Domain.Targeting.Create(["roofing"], [geography], [], null, null, [], []));
+        var dutch = new CapturingSource("funding-nl");
+        var other = new CapturingSource("adzuna");
+        var sut = new HarvestLeads([dutch, other], EnricherNaming(_ => "x"), HarvestLeadsTests.AlwaysFitTriage(),
+            HarvestLeadsTests.NoSecondaryContext(), LeadsHolding(), CustomersReturning(cid, customer),
+            HarvestLeadsTests.NoSuppressions(), HarvestLeadsTests.Niche(), Substitute.For<ITenantScope>());
+
+        await sut.RunForCustomerAsync(cid, Targeting, CancellationToken.None);
+
+        (dutch.Seen is not null).Should().Be(expectedToRun);
+        other.Seen.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task RunForCustomerAsync_UsCustomerWhoTurnedOffASource_StaysOff()
+    {
+        var cid = Guid.NewGuid();
+        var customer = Customer.Create("Agency");
+        customer.UpdateTargeting(Coldstart.Domain.Targeting.Create(["roofing"], ["Texas"], [], null, null, [], []));
+        customer.ConfigureSources(["websearch"]);
+        var adzuna = new CapturingSource("adzuna");
+        var sut = new HarvestLeads([adzuna], EnricherNaming(_ => "x"), HarvestLeadsTests.AlwaysFitTriage(),
+            HarvestLeadsTests.NoSecondaryContext(), LeadsHolding(), CustomersReturning(cid, customer),
+            HarvestLeadsTests.NoSuppressions(), HarvestLeadsTests.Niche(), Substitute.For<ITenantScope>());
+
+        await sut.RunForCustomerAsync(cid, Targeting, CancellationToken.None);
+
+        adzuna.Seen.Should().BeNull();
     }
 }
