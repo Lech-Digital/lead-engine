@@ -23,8 +23,9 @@ public sealed class SourcesSettingsModel(
         ("hackernews", "Hacker News", "Global tech community — founders posting about hiring, tools and growing pains."),
         ("funding", "Global funding news", "TechCrunch, tech.eu, EU-Startups — companies that just raised."),
         ("funding-nl", "Dutch business news", "Silicon Canals, Emerce, MT/Sprout — Dutch raises and launches."),
-        ("adzuna", "Dutch job postings", "Companies in the Netherlands hiring right now for roles that match your niche."),
+        ("adzuna", "Job postings", "Companies in your target country hiring right now for roles that match your niche."),
         ("websearch", "Targeted web search", "This week's news, searched with your keywords — companies making moves beyond the curated feeds."),
+        ("langsearch", "Second web search", "A second search engine run on the same keywords, so fewer companies slip through."),
     ];
 
     [TempData] public string? StatusMessage { get; set; }

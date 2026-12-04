@@ -124,6 +124,31 @@ internal static class AdminEndpoints
             return Results.Ok(new { message = result.Message });
         });
 
+        // Which lead sources a customer's harvests use. An empty list switches every source back on.
+        group.MapPost("/customers/{id:guid}/sources", async (
+            Guid id, SourcesRequestDto body, ICustomerRepository customers,
+            IEnumerable<ILeadSource> sources, Coldstart.Application.Customers.IUpdateSourceSelection update,
+            Coldstart.Application.Ports.ITenantScope tenants, CancellationToken ct) =>
+        {
+            if ((await customers.AllAsync(ct)).All(c => c.Id.Value != id))
+                return Results.Problem(statusCode: 404, title: "No such customer.");
+
+            var known = sources.Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var requested = (body.Sources ?? []).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+            var unknown = requested.Where(s => !known.Contains(s)).ToList();
+            if (unknown.Count > 0)
+                return Results.Problem(statusCode: 400,
+                    title: $"Unknown source(s): {string.Join(", ", unknown)}. Known: {string.Join(", ", known.Order())}.");
+
+            tenants.SetCurrent(id);
+            await update.UpdateAsync(id, requested, ct);
+            return Results.Ok(new
+            {
+                message = requested.Count == 0 ? "All sources on." : $"Sources on: {string.Join(", ", requested)}.",
+                sources = requested,
+            });
+        });
+
         group.MapPost("/users/{email}/block", async (string email, AdminUserService admin, CancellationToken ct) =>
             ToHttp(await admin.BlockAsync(email, actorEmail: null, ct)));
 

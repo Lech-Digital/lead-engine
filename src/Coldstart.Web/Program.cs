@@ -1,6 +1,7 @@
 using Coldstart.Application;
 using Coldstart.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Coldstart.Infrastructure.Identity;
 using Coldstart.Web.Api;
 using Microsoft.AspNetCore.Identity;
@@ -97,7 +98,18 @@ if (!string.IsNullOrWhiteSpace(googleId) && !string.IsNullOrWhiteSpace(googleSec
     });
 }
 
+// The app only listens on the private Docker network behind the edge Caddy, which terminates
+// TLS. Trusting its X-Forwarded-Proto makes Request.Scheme "https", so links built from the
+// request (invite, password reset, Stripe return URLs) are https.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 // Dev convenience: apply migrations + seed on startup.
 using (var scope = app.Services.CreateScope())

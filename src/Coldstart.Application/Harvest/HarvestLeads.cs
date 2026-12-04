@@ -18,6 +18,7 @@ internal sealed class HarvestLeads(
     // read as a provider outage rather than as isolated bad luck — see the comment at its
     // one use site in RunPipelineAsync.
     private const int MinBatchForOutageDetection = 3;
+    private const string DutchFeed = "funding-nl";
 
     public async Task<HarvestReport> RunAsync(CancellationToken ct)
     {
@@ -44,7 +45,15 @@ internal sealed class HarvestLeads(
 
     private async Task<HarvestReport> RunPipelineAsync(CustomerId cid, HarvestTargeting targeting, Targeting structuredTargeting, SenderContext sender, Func<string, bool> allowsSource, CancellationToken ct)
     {
-        var runNiche = BuildRunNiche(targeting, SourceCountry.From(structuredTargeting.GeographyList));
+        var country = SourceCountry.From(structuredTargeting.GeographyList);
+        var runNiche = BuildRunNiche(targeting, country);
+        // The Dutch business feeds only carry Dutch companies: a customer selling elsewhere
+        // would pay triage calls for candidates that can never fit.
+        if (country is not null && country != "nl")
+        {
+            var customerAllows = allowsSource;
+            allowsSource = name => name != DutchFeed && customerAllows(name);
+        }
         var criteria = TriageCriteria.Describe(structuredTargeting, runNiche.Offer);
         var funnel = new HarvestFunnel();
         var savedLeads = new List<SavedLead>();
