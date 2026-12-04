@@ -13,6 +13,7 @@ internal static class CandidateVeto
         TimeSpan freshness)
     {
         if (PublisherDenylist.IsPublisherOrInvestor(item.Author)) return "publisher-or-investor";
+        if (ListingSiteDenylist.IsListing(item.Url)) return "listing-site";
 
         var haystack = $"{item.Title}\n{item.Text}\n{item.Author}".ToLowerInvariant();
         if (exclusions.Any(e => !string.IsNullOrWhiteSpace(e) && haystack.Contains(e.Trim().ToLowerInvariant(), StringComparison.Ordinal)))

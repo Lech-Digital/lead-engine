@@ -12,7 +12,7 @@ internal static class CommandRunner
           ping                         Check the admin API is up and the key works
           stats                        Health + customer/user/invite counts
           customers                    Companies, users, plans, leads, harvest state
-          invite <email> --company <name> --niche <text> [--info <text>]
+          invite <email> --company <name> --niche <text> [--info <text>] [--geography <place>]
           resend <email>               Re-send a pending invite
           revoke <email>               Revoke a pending invite (deletes user + tenant)
           block <email> / unblock <email>
@@ -41,8 +41,8 @@ internal static class CommandRunner
                 ["invite", var email, ..] when GetOption(args, "--company") is { } company
                         && GetOption(args, "--niche") is { } niche =>
                     await ActAsync(api.PostAsync("/api/admin/invites",
-                        new { email, company, niche, info = GetOption(args, "--info") }), stdout, stderr),
-                ["invite", ..] => UsageError(stderr, "invite requires <email> --company <name> --niche <text>."),
+                        new { email, company, niche, info = GetOption(args, "--info"), geography = GetOption(args, "--geography") }), stdout, stderr),
+                ["invite", ..] => UsageError(stderr, "invite requires <email> --company <name> --niche <text> [--info <text>] [--geography <place>]."),
 
                 ["resend", var email] => await ActAsync(api.PostAsync($"/api/admin/invites/{Uri.EscapeDataString(email)}/resend"), stdout, stderr),
                 ["revoke", var email] => await ActAsync(api.DeleteAsync($"/api/admin/invites/{Uri.EscapeDataString(email)}"), stdout, stderr),

@@ -46,7 +46,7 @@ internal sealed class WebSearchSource : ILeadSource
             var url = "https://api.scrapingdog.com/search" +
                       $"?api_key={Uri.EscapeDataString(_o.ApiKey)}&query={Uri.EscapeDataString(keyword)}" +
                       $"&results={Math.Clamp(_o.ResultsPerQuery, 1, 20)}" +
-                      $"&country={Uri.EscapeDataString(_o.Country)}&tbs={Uri.EscapeDataString(_o.Freshness)}";
+                      $"&country={Uri.EscapeDataString(runNiche.WebSearch.Country)}&tbs={Uri.EscapeDataString(_o.Freshness)}";
             try
             {
                 using var response = await _http.GetAsync(url, ct);

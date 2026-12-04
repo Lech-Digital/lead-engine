@@ -144,6 +144,12 @@ internal sealed class GroqLeadEnricher : ILeadEnricher
 
         Pre-detected signals (keyword-level, may be noisy): {string.Join(", ", signal.Matched)}
 
+        HONESTY RULES for SUBJECT and DRAFT:
+        - Every fact about the prospect (locations, expansion, awards, rankings, hires, numbers, names) must appear in the content above. If it is not there, leave it out.
+        - Offer only what the sender's offer states. Do not add free trials, free audits, pilots, test campaigns, discounts or guarantees it does not mention.
+        - A directory or review listing with no news is not a reason to write: mark FIT: NO.
+        - If the content is bad news about the prospect itself (fraud, scam, lawsuit, complaint, arrest, bankruptcy, accident), mark FIT: NO.
+
         Return EXACTLY these seven sections, each starting on its own line with the label:
 
         FIT: YES | MAYBE | NO — would this specific person plausibly buy the offer? Be strict; default to NO if the content is off-topic, a job seeker, a competitor, or just noise.

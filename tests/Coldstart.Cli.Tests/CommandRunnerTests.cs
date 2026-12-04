@@ -76,6 +76,23 @@ public sealed class CommandRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_InviteWithGeography_SendsGeographyInBody()
+    {
+        var api = StubHandler.Client(req =>
+            req.Method == HttpMethod.Post && req.RequestUri!.AbsolutePath == "/api/admin/invites"
+                ? (HttpStatusCode.Created, """{"customerId":"22222222-2222-2222-2222-222222222222","setPasswordLink":"https://x/reset","message":"Invitation sent to new@x.com."}""")
+                : (HttpStatusCode.NotFound, ""), out var handler);
+
+        var exit = await CommandRunner.RunAsync(
+            ["invite", "new@x.com", "--company", "Roof Ads LLC", "--niche", "roofing contractors", "--geography", "United States"],
+            api, new StringWriter(), new StringWriter());
+
+        exit.Should().Be(0);
+        var sent = await handler.Requests.Single().Content!.ReadAsStringAsync();
+        sent.Should().Contain("\"geography\":\"United States\"");
+    }
+
+    [Fact]
     public async Task RunAsync_Invite_ShouldPostBodyAndPrintMessage()
     {
         // Arrange
