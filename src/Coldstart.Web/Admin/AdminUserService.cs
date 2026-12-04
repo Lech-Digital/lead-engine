@@ -29,7 +29,9 @@ internal sealed record AdminActionResult(
     public bool Succeeded => Outcome == AdminOutcome.Ok;
 }
 
-internal sealed record InviteRequest(string Email, string Company, string Niche, string? Info);
+// Geography: optional, typed by the operator. Saved as the customer's target geography before
+// the first harvest is queued, so that run already searches the right country.
+internal sealed record InviteRequest(string Email, string Company, string Niche, string? Info, string? Geography = null);
 
 // SuperAdmin user administration, shared by the /admin Razor page and /api/admin.
 // Web layer on purpose: it is ASP.NET-Identity-bound and must not sink into Application.
@@ -43,6 +45,8 @@ internal sealed class AdminUserService(
     IEmailSender email,
     ISearchProfileGenerator profileGen,
     IHarvestQueue harvestQueue,
+    IUpdateTargeting updateTargeting,
+    ITenantScope tenants,
     IGrantComplimentaryAccess grantComplimentary,
     ICancelComplimentaryAccess cancelComplimentary,
     IOptions<NotificationsOptions> notifications,
@@ -145,6 +149,16 @@ internal sealed class AdminUserService(
         user.CustomerId = await provision.ProvisionAsync(
             request.Company, new CompanyProfileSeed(request.Niche, request.Info, profile), ct);
         await users.UpdateAsync(user);
+
+        if (!string.IsNullOrWhiteSpace(request.Geography))
+        {
+            // Same write path as the admin customer page; the API-key caller has no tenant claim.
+            tenants.SetCurrent(user.CustomerId.Value);
+            var targeting = await updateTargeting.UpdateAsync(user.CustomerId.Value,
+                new TargetingInput(null, request.Geography, null, null, null, null, null), ct);
+            if (!targeting.Succeeded)
+                return new(AdminOutcome.Conflict, $"Account created, but the geography was not saved: {targeting.Message}");
+        }
 
         var link = await SendInviteAsync(user, request.Company, ct);
         harvestQueue.Enqueue(new HarvestJob(user.CustomerId.Value));

@@ -44,7 +44,7 @@ internal sealed class HarvestLeads(
 
     private async Task<HarvestReport> RunPipelineAsync(CustomerId cid, HarvestTargeting targeting, Targeting structuredTargeting, SenderContext sender, Func<string, bool> allowsSource, CancellationToken ct)
     {
-        var runNiche = BuildRunNiche(targeting);
+        var runNiche = BuildRunNiche(targeting, SourceCountry.From(structuredTargeting.GeographyList));
         var criteria = TriageCriteria.Describe(structuredTargeting, runNiche.Offer);
         var funnel = new HarvestFunnel();
         var savedLeads = new List<SavedLead>();
@@ -54,8 +54,13 @@ internal sealed class HarvestLeads(
         // Companies this customer already has a lead for, built once per run (not per
         // candidate) so the veto's duplicate-company check is a cheap in-memory lookup.
         var existingLeads = await leads.ForCustomerAsync(cid, ct);
+        // Grows during the run as leads are saved, so one company found through several
+        // pages in the same night is stored once, not once per page.
+        // LLM-rejected rows are left out: a NO on one weak page must not block the same
+        // company forever when a later page carries a real signal.
         var alreadyHeldCompanies = new HashSet<string>(
-            existingLeads.Select(l => l.Company), StringComparer.OrdinalIgnoreCase);
+            existingLeads.Where(l => l.Status != LeadStatus.Rejected).Select(l => l.Company),
+            CompanyNameComparer.Instance);
 
         // Phase 1: harvest + veto + rank + dedup (no LLM spend yet). MinScore is no longer a
         // drop-threshold — every candidate that survives the veto is ranked and queued; the
@@ -130,6 +135,14 @@ internal sealed class HarvestLeads(
         // up on a later run.
         foreach (var (item, signal, triageCompany) in toEnrich)
         {
+            // The veto could only compare item.Author, which for web sources is the site's
+            // host. Triage names the real company, so check again before paying to enrich.
+            if (!string.IsNullOrWhiteSpace(triageCompany) && alreadyHeldCompanies.Contains(triageCompany))
+            {
+                funnel.CountDropped("duplicate-company-after-triage");
+                continue;
+            }
+
             // Best-effort: one extra public snippet about the company (its own announcement, a
             // founder quote) gives paragraph one something beyond the funding blurb to draw on.
             // Any failure here must never abort the batch — enrichment proceeds without it.
@@ -155,6 +168,11 @@ internal sealed class HarvestLeads(
             var company = string.IsNullOrWhiteSpace(result.Company) || result.Company == "-" ? fallbackCompany : result.Company;
             // Second gate: the true company name is often only known after enrichment.
             if (SuppressionMatcher.IsMatch(suppressed, company)) { funnel.CountDropped("suppressed-after-enrichment"); continue; }
+            if (result.Fit != Fit.No && alreadyHeldCompanies.Contains(company))
+            {
+                funnel.CountDropped("duplicate-company-after-enrichment");
+                continue;
+            }
             // Real fits get the sender's hardcoded pitch/CTA appended; rejected drafts are "-".
             var draft = result.Fit == Fit.No ? result.Draft : DraftComposer.Compose(result.Draft, sender, company, result.ProspectNiche, result.ProspectSells);
             var subject = result.Fit == Fit.No ? result.Subject : DraftComposer.ComposeSubject(result.Subject, sender, company, result.ProspectNiche, result.ProspectSells);
@@ -171,6 +189,7 @@ internal sealed class HarvestLeads(
                 continue;
             }
             await leads.AddAsync(lead, ct);
+            alreadyHeldCompanies.Add(company);
             funnel.CountSavedFrom(item.Source);
             savedLeads.Add(new SavedLead(lead.Id.Value, company, subject));
         }
@@ -193,7 +212,8 @@ internal sealed class HarvestLeads(
         return lines.Count == 0 ? null : string.Join("\n", lines);
     }
 
-    private NicheOptions BuildRunNiche(HarvestTargeting t) => new()
+    // `country` comes from the customer's target geographies; null keeps the configured default.
+    private NicheOptions BuildRunNiche(HarvestTargeting t, string? country) => new()
     {
         Offer = t.Offer,
         SenderName = t.SenderName,
@@ -209,8 +229,8 @@ internal sealed class HarvestLeads(
         HackerNews = niche.HackerNews,
         Funding = niche.Funding,
         FundingNl = niche.FundingNl,
-        Adzuna = niche.Adzuna,
-        WebSearch = niche.WebSearch,
+        Adzuna = country is null ? niche.Adzuna : niche.Adzuna.ForCountry(country),
+        WebSearch = country is null ? niche.WebSearch : niche.WebSearch.ForCountry(country),
     };
 
     private async Task<Customer> ResolveTargetCustomerAsync(CancellationToken ct)

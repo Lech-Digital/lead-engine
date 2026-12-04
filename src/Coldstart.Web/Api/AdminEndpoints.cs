@@ -63,7 +63,7 @@ internal static class AdminEndpoints
                 || string.IsNullOrWhiteSpace(body.Niche))
                 return Results.Problem(statusCode: 400, title: "email, company and niche are required.");
 
-            var result = await admin.InviteAsync(new InviteRequest(body.Email, body.Company, body.Niche, body.Info), ct);
+            var result = await admin.InviteAsync(new InviteRequest(body.Email, body.Company, body.Niche, body.Info, body.Geography), ct);
             return result.Succeeded
                 ? Results.Created("/api/admin/customers",
                     new { customerId = result.CustomerId, setPasswordLink = result.SetPasswordLink, message = result.Message })

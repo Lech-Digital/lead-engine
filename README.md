@@ -42,6 +42,7 @@ the key-protected admin API:
 
     dotnet run --project src/Coldstart.Cli -- customers
     dotnet run --project src/Coldstart.Cli -- invite kim@acme.example --company "Acme BV" --niche "HR SaaS"
+    dotnet run --project src/Coldstart.Cli -- invite sam@roofads.example --company "Roof Ads LLC" --niche "roofing contractors" --geography "United States"
     dotnet run --project src/Coldstart.Cli -- harvest "Acme BV"
     dotnet run --project src/Coldstart.Cli -- stats --json
 

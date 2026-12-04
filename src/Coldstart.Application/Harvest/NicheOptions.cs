@@ -41,6 +41,14 @@ public sealed class WebSearchOptions
     // own text to survive the deterministic filter.
     public double BaseScore { get; set; } = 0.35;
     public double ScoreWeight { get; set; } = 0.8;
+
+    // A per-run copy aimed at one customer's country; the injected options stay shared and untouched.
+    public WebSearchOptions ForCountry(string country)
+    {
+        var copy = (WebSearchOptions)MemberwiseClone();
+        copy.Country = country;
+        return copy;
+    }
 }
 
 public sealed class LangSearchOptions
@@ -92,4 +100,12 @@ public sealed class AdzunaOptions
     // hit the profile keywords in its text to survive the deterministic filter.
     public double BaseScore { get; set; } = 0.35;
     public double ScoreWeight { get; set; } = 1.0;
+
+    // A per-run copy aimed at one customer's country; the injected options stay shared and untouched.
+    public AdzunaOptions ForCountry(string country)
+    {
+        var copy = (AdzunaOptions)MemberwiseClone();
+        copy.Country = country;
+        return copy;
+    }
 }

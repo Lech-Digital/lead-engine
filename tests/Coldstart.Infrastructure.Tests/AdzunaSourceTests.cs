@@ -59,6 +59,19 @@ public class AdzunaSourceTests
     }
 
     [Fact]
+    public async Task FetchAsync_RunCarriesAnotherCountry_QueriesThatCountry()
+    {
+        var handler = new CapturingHandler(Json);
+        var sut = new AdzunaSource(new HttpClient(handler), Niche());
+        var run = Niche();
+        run.Adzuna = run.Adzuna.ForCountry("us");
+
+        await sut.FetchAsync(run, CancellationToken.None);
+
+        handler.Urls.Should().OnlyContain(u => u.Contains("/jobs/us/search/1"));
+    }
+
+    [Fact]
     public void Enabled_RequiresCredentials()
     {
         // Arrange / Act / Assert — soft-degrade without a key

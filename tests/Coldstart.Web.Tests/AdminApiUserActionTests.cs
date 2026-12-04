@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Coldstart.Infrastructure;
 using Coldstart.Infrastructure.Identity;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Coldstart.Web.Tests;
@@ -35,6 +37,38 @@ public sealed class AdminApiUserActionTests(ColdstartWebFactory factory) : IClas
         body.GetProperty("setPasswordLink").GetString().Should().Contain("ResetPassword");
         factory.Email.Sent.Should().Contain(m => m.To == "api-invite@example.com");
         factory.HarvestQueue.Jobs.Count.Should().BeGreaterThan(before);
+    }
+
+    [Fact]
+    public async Task Invite_WithGeography_SavesItAsTargetingBeforeTheFirstHarvest()
+    {
+        using var client = Client();
+
+        var response = await client.PostAsJsonAsync("/api/admin/invites",
+            new { email = "geo-invite@example.com", company = "Geo Invite LLC", niche = "roofing contractors", geography = "United States" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var customerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("customerId").GetGuid();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ColdstartDbContext>();
+        var customer = (await db.Customers.IgnoreQueryFilters().ToListAsync()).Single(c => c.Id.Value == customerId);
+        customer.Targeting.GeographyList.Should().Equal("United States");
+    }
+
+    [Fact]
+    public async Task Invite_WithoutGeography_LeavesTargetingEmpty()
+    {
+        using var client = Client();
+
+        var response = await client.PostAsJsonAsync("/api/admin/invites",
+            new { email = "nogeo-invite@example.com", company = "No Geo BV", niche = "HR SaaS" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var customerId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("customerId").GetGuid();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ColdstartDbContext>();
+        var customer = (await db.Customers.IgnoreQueryFilters().ToListAsync()).Single(c => c.Id.Value == customerId);
+        customer.Targeting.HasAny.Should().BeFalse();
     }
 
     [Fact]

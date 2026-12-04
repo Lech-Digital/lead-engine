@@ -136,7 +136,7 @@ public class HarvestTriageStageTests
         leads.ExistsByFingerprintAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
         var enricher = Substitute.For<ILeadEnricher>();
         enricher.EnrichAsync(Arg.Any<RawItem>(), Arg.Any<NicheOptions>(), Arg.Any<SignalResult>(), Arg.Any<SenderContext>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new EnrichmentResult(Fit.Yes, "s", "subj", "draft", "Acme"));
+            .Returns(ci => new EnrichmentResult(Fit.Yes, "s", "subj", "draft", "Acme " + ci.Arg<RawItem>().ExternalId));
         var triage = Substitute.For<ILeadTriage>();
         triage.JudgeAsync(Arg.Any<RawItem>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TriageVerdict?)null);
         var sut = new HarvestLeads([source], enricher, triage, HarvestLeadsTests.NoSecondaryContext(), leads, customers,
