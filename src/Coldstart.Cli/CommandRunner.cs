@@ -20,6 +20,9 @@ internal static class CommandRunner
           harvest <company|id>         Enqueue a harvest for one customer
           harvest --due                Run the nightly top-up sweep now
           comp <company|id> --days <n> Grant complimentary full plan for n days (emails the customer)
+          sources <company|id> <names|all>
+                                       Lead sources a customer's harvests use, comma-separated
+                                       (e.g. adzuna,websearch,langsearch); "all" switches every one on
 
         Options:
           --json                       Print the raw API response (read commands)
@@ -59,6 +62,9 @@ internal static class CommandRunner
                 ["comp", var target, ..] when GetOption(args, "--days") is { } daysRaw && int.TryParse(daysRaw, out var days) =>
                     await CompAsync(target, days, api, stdout, stderr),
                 ["comp", ..] => UsageError(stderr, "comp requires <company|id> --days <n>."),
+
+                ["sources", var target, var names] => await SourcesAsync(target, names, api, stdout, stderr),
+                ["sources", ..] => UsageError(stderr, "sources requires <company|id> <names|all>."),
 
                 _ => UsageError(stderr),
             };
@@ -141,6 +147,20 @@ internal static class CommandRunner
             return 1;
         }
         return await ActAsync(api.PostAsync($"/api/admin/customers/{id}/complimentary", new { days }), stdout, stderr);
+    }
+
+    private static async Task<int> SourcesAsync(string target, string names, AdminApiClient api, TextWriter stdout, TextWriter stderr)
+    {
+        var (id, error) = await ResolveCustomerIdAsync(target, api);
+        if (error is not null)
+        {
+            await stderr.WriteLineAsync(error);
+            return 1;
+        }
+        var sources = string.Equals(names, "all", StringComparison.OrdinalIgnoreCase)
+            ? []
+            : names.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return await ActAsync(api.PostAsync($"/api/admin/customers/{id}/sources", new { sources }), stdout, stderr);
     }
 
     // Resolves a company name (case-insensitive) or a raw guid to a customer id via GET /api/admin/customers.

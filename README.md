@@ -44,6 +44,7 @@ the key-protected admin API:
     dotnet run --project src/Coldstart.Cli -- invite kim@acme.example --company "Acme BV" --niche "HR SaaS"
     dotnet run --project src/Coldstart.Cli -- invite sam@roofads.example --company "Roof Ads LLC" --niche "roofing contractors" --geography "United States"
     dotnet run --project src/Coldstart.Cli -- harvest "Acme BV"
+    dotnet run --project src/Coldstart.Cli -- sources "Roof Ads LLC" adzuna,websearch,langsearch   # "all" turns every source back on
     dotnet run --project src/Coldstart.Cli -- stats --json
 
 Every read command takes `--json` for machine consumption. `remove` requires `--yes`.

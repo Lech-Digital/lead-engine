@@ -93,6 +93,37 @@ public sealed class CommandRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_SourcesForCompany_PostsTheNamesToThatCustomer()
+    {
+        var api = StubHandler.Client(req => req.RequestUri!.AbsolutePath switch
+        {
+            "/api/admin/customers" => (HttpStatusCode.OK, """[{"id":"33333333-3333-3333-3333-333333333333","name":"Roof Ads"}]"""),
+            "/api/admin/customers/33333333-3333-3333-3333-333333333333/sources" => (HttpStatusCode.OK, """{"message":"Sources on: adzuna, websearch."}"""),
+            _ => (HttpStatusCode.NotFound, ""),
+        }, out var handler);
+
+        var exit = await CommandRunner.RunAsync(["sources", "roof ads", "adzuna, websearch"], api, new StringWriter(), new StringWriter());
+
+        exit.Should().Be(0);
+        var sent = await handler.Requests.Last().Content!.ReadAsStringAsync();
+        sent.Should().Be("""{"sources":["adzuna","websearch"]}""");
+    }
+
+    [Fact]
+    public async Task RunAsync_SourcesAll_SendsAnEmptyList()
+    {
+        var api = StubHandler.Client(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("/sources", StringComparison.Ordinal)
+                ? (HttpStatusCode.OK, """{"message":"All sources on."}""")
+                : (HttpStatusCode.NotFound, ""), out var handler);
+
+        var exit = await CommandRunner.RunAsync(["sources", "33333333-3333-3333-3333-333333333333", "all"], api, new StringWriter(), new StringWriter());
+
+        exit.Should().Be(0);
+        (await handler.Requests.Single().Content!.ReadAsStringAsync()).Should().Be("""{"sources":[]}""");
+    }
+
+    [Fact]
     public async Task RunAsync_Invite_ShouldPostBodyAndPrintMessage()
     {
         // Arrange

@@ -17,3 +17,5 @@ public sealed record AdminStatsDto(
 public sealed record InviteRequestDto(string? Email, string? Company, string? Niche, string? Info, string? Geography = null);
 
 public sealed record ComplimentaryRequestDto(int Days);
+
+public sealed record SourcesRequestDto(IReadOnlyList<string>? Sources);
